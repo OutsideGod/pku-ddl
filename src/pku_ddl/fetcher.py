@@ -98,6 +98,8 @@ def _run_pku3b(
             encoding="utf-8",  # pku3b speaks UTF-8, whatever the system's code page
             errors="replace",
             timeout=timeout,
+            # no console window flashing up when run in the background on Windows
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except FileNotFoundError as e:
         raise MissingPku3b(f"找不到 pku3b（{pku3b_bin}）。") from e

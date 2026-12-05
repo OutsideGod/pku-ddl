@@ -66,14 +66,16 @@ docker run -d --name pku-ddl --restart unless-stopped \
 
 ### 方式二：在自己的电脑上运行（Windows / macOS / Linux）
 
-需要 Python 3.11 及以上。Windows 可以从 [python.org](https://www.python.org/downloads/) 安装，安装时勾选 “Add python.exe to PATH”。
+需要 Python 3.11 及以上。Windows 和 macOS 可以从 [python.org](https://www.python.org/downloads/) 下载安装（macOS 自带的 Python 太旧；Windows 安装时勾选 “Add python.exe to PATH”）。
 
 在终端（Windows 上是 PowerShell）里安装：
 
 ```sh
 # Windows
 pip install https://github.com/OutsideGod/pku-ddl/archive/refs/heads/main.zip
-# macOS / Linux（用 pipx 装进独立环境）
+# macOS
+pip3 install https://github.com/OutsideGod/pku-ddl/archive/refs/heads/main.zip
+# Linux（用 pipx 装进独立环境）
 pipx install https://github.com/OutsideGod/pku-ddl/archive/refs/heads/main.zip
 ```
 
@@ -91,11 +93,27 @@ pku-ddl --open
 
 几点说明：
 
-- 终端窗口关掉，pku-ddl 也就停了；电脑关机或睡眠时同样收不到提醒。想随时收到提醒，更适合部署在服务器上。
-- Windows 开机自动运行：按 Win+R 输入 `shell:startup` 打开“启动”文件夹，在里面新建快捷方式，目标填 `pku-ddl.exe` 的完整路径（在 PowerShell 里运行 `where.exe pku-ddl` 可以查到）。
-- 提示找不到 `pip` 或 `pku-ddl` 时，改用 `py -m pip install …` 和 `py -m pku_ddl --open`。
-- 升级：Windows 运行 `pip install --upgrade` 加上面的链接，pipx 运行 `pipx upgrade pku-ddl`。
+- 提示找不到 `pip` 或 `pku-ddl` 时，Windows 改用 `py -m pip install …` 和 `py -m pku_ddl --open`，macOS 改用 `python3 -m pip install …` 和 `python3 -m pku_ddl --open`。
+- 升级：Windows 和 macOS 运行 `pip install --upgrade`（macOS 是 `pip3`）加上面的链接，pipx 运行 `pipx upgrade pku-ddl`；设置了开机自启的，再运行一次 `pku-ddl autostart`，让后台的 pku-ddl 换成新版本。
 - 数据保存在 `%LOCALAPPDATA%\pku-ddl`（Windows）或 `~/.local/share/pku-ddl`。自动测试在 Linux、macOS 和 Windows 上都会运行。
+
+### 开机自动运行
+
+在终端里运行的 pku-ddl，关掉终端窗口就停了。想让它登录电脑后自动在后台运行：
+
+```sh
+pku-ddl autostart
+```
+
+这条命令会立即在后台启动 pku-ddl（不显示窗口），以后每次登录电脑都会自动启动；日志写在数据目录的 `pku-ddl.log` 里。取消：
+
+```sh
+pku-ddl autostart --off
+```
+
+支持 Windows（登录启动项）、macOS（LaunchAgent）和使用 systemd 的 Linux（用户服务）。如果指定了 `--port` 或 `--data-dir`，写在 `autostart` 后面，后台运行时会沿用。
+
+注意电脑关机或睡眠时 pku-ddl 不会运行，这期间到点的提醒会在电脑醒来后补发。想准时收到每一个提醒，更适合部署在服务器上。
 
 ### 方式三：systemd 服务
 

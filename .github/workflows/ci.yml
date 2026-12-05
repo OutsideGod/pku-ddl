@@ -28,3 +28,14 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check src tests
       - run: pytest -q
+      - name: Start at login, for real
+        if: runner.os != 'Linux'  # needs a user systemd, which runners lack
+        shell: bash
+        run: |
+          d="$RUNNER_TEMP/autostart"
+          pku-ddl autostart --port 18997 --data-dir "$d"
+          for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:18997/healthz && break; sleep 1; done
+          curl -sf http://127.0.0.1:18997/healthz
+          pku-ddl autostart --off --port 18997 --data-dir "$d"
+          if curl -sf http://127.0.0.1:18997/healthz; then echo "still running after --off"; exit 1; fi
+          cat "$d/pku-ddl.log"

@@ -85,7 +85,7 @@ def platform_target() -> tuple[str, str] | None:
 def _run(binary: str, args: list[str]) -> str:
     proc = subprocess.run(
         [binary, *args], input="", capture_output=True, text=True, encoding="utf-8",
-        errors="replace", timeout=20,
+        errors="replace", timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         env=dict(os.environ, NO_COLOR="1"),
     )
     if proc.returncode != 0:

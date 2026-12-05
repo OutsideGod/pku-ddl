@@ -26,6 +26,17 @@ def default_data_dir() -> Path:
     return Path(base) / "pku-ddl"
 
 
+def local_address(host: str) -> str:
+    """Where this machine reaches a server listening on ``host``."""
+    return "127.0.0.1" if host in ("", "0.0.0.0", "::") else host
+
+
+def page_url(host: str, port: int) -> str:
+    """The web page's address, as opened on this machine."""
+    host = local_address(host)
+    return f"http://{f'[{host}]' if ':' in host else host}:{port}/"
+
+
 DEFAULT_PKU3B_REPO = "OutsideGod/pku3b"
 
 
