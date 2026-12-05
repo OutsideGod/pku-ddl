@@ -104,6 +104,11 @@ def run_autostart(cfg: Config, off: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Messages are Chinese; where the output cannot show it (a pipe on a
+    # non-Chinese Windows), degrade instead of crashing.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     args = parse_args(argv)
     cfg = config_from(args)
     if args.command == "autostart":
