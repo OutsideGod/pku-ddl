@@ -26,6 +26,7 @@ from .notifier import (
     Reminder,
     build_notice,
     due_reminders,
+    next_reminder_at,
     parse_thresholds,
     test_notice,
 )
@@ -140,6 +141,30 @@ class Service:
             return bool(self._due(items))
         except ValueError:
             return False  # reported by notify()
+
+    def next_reminder_at(self) -> datetime | None:
+        """When the next reminder on an enabled channel becomes due."""
+        s = self.store.settings()
+        try:
+            thresholds = parse_thresholds(s["thresholds_hours"])
+        except ValueError:
+            return None
+        items, now = self.assignments(), datetime.now(UTC)
+        times = [at for name, ch in CHANNELS.items() if ch.ready(s)
+                 if (at := next_reminder_at(items, thresholds, self.store.sent_keys(name), now))]
+        return min(times, default=None)
+
+    def seconds_to_next_run(self) -> float:
+        """The check interval, cut short to wake up right when the next
+        reminder is due, so reminders go out on time."""
+        try:
+            seconds = max(1, int(self.store.get_setting("interval_minutes"))) * 60
+        except ValueError:
+            seconds = 15 * 60
+        at = self.next_reminder_at()
+        if at is not None:
+            seconds = min(seconds, max(1.0, (at - datetime.now(UTC)).total_seconds() + 1))
+        return seconds
 
     def notify(self, items: list[Assignment]) -> None:
         s = self.store.settings()
@@ -290,10 +315,7 @@ class Service:
         while True:
             await asyncio.to_thread(self.run_once)
             await asyncio.to_thread(self.auto_update)
-            try:
-                minutes = max(1, int(self.store.get_setting("interval_minutes")))
-            except ValueError:
-                minutes = 15
+            seconds = self.seconds_to_next_run()
             self._wake.clear()
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._wake.wait(), timeout=minutes * 60)
+                await asyncio.wait_for(self._wake.wait(), timeout=seconds)

@@ -323,3 +323,14 @@ def test_pages_cannot_be_framed(tmp_path, monkeypatch):
     r = client.get("/settings")
     assert r.headers["x-frame-options"] == "DENY"
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
+def test_wakes_up_when_the_next_reminder_is_due(tmp_path, monkeypatch, ntfy):
+    url, _ = ntfy
+    client, service = make_client(tmp_path, monkeypatch)
+    client.post("/settings/rules", data={"thresholds_hours": "3", "interval_minutes": "60"})
+    client.post("/refresh")
+    assert service.seconds_to_next_run() == 3600  # no channel enabled
+    client.post("/settings/push", data={"ntfy_url": url, "ntfy_topic": "t", "ntfy_enabled": "1"})
+    # a1 is due in 3h20m: its 3-hour reminder is 20 minutes away.
+    assert 19 * 60 < service.seconds_to_next_run() <= 20 * 60 + 1

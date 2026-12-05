@@ -10,6 +10,7 @@ from pku_ddl.notifier import (
     due_reminders,
     fmt_deadline,
     fmt_remaining,
+    next_reminder_at,
     parse_thresholds,
 )
 
@@ -95,3 +96,13 @@ def test_fmt_remaining():
     assert fmt_remaining(timedelta(hours=4, minutes=5)) == "4小时5分"
     assert fmt_remaining(timedelta(minutes=7)) == "7分钟"
     assert fmt_remaining(timedelta(minutes=-7)) == "0分钟"
+
+
+def test_next_reminder_at():
+    items = [a("soon", 6), a("later", 30), a("done", 2, completed=True), a("none", None)]
+    assert next_reminder_at(items, [300], set(), NOW) == NOW + timedelta(hours=1)
+    # Already due (here: the "soon" 6h one, after a failed push) is not "next".
+    assert next_reminder_at(items, [360 + 1, 60], set(), NOW) == NOW + timedelta(hours=5)
+    sent = {("soon", items[0].deadline.isoformat(), 300)}
+    assert next_reminder_at(items, [300], sent, NOW) == NOW + timedelta(hours=25)
+    assert next_reminder_at([a("past", -1)], [300], set(), NOW) is None

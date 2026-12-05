@@ -77,6 +77,27 @@ def due_reminders(
     return out
 
 
+def next_reminder_at(
+    assignments: list[Assignment],
+    thresholds_minutes: list[int],
+    sent: set[tuple[str, str, int]],
+    now: datetime,
+) -> datetime | None:
+    """When the next reminder after ``now`` becomes due, if any. Reminders
+    already due (say, after a failed push) are not counted: those are retried
+    at the usual check interval."""
+    times = []
+    for a in assignments:
+        if a.completed or a.deadline is None:
+            continue
+        dl = a.deadline.isoformat()
+        for t in thresholds_minutes:
+            at = a.deadline - timedelta(minutes=t)
+            if at > now and (a.id, dl, t) not in sent:
+                times.append(at)
+    return min(times, default=None)
+
+
 def fmt_remaining(delta: timedelta) -> str:
     total = max(int(delta.total_seconds()), 0) // 60
     days, rest = divmod(total, 24 * 60)
