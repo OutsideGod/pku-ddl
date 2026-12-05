@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+{% block title %}设置 · PKU DDL{% endblock %}
+{% macro render_fields(c, ch, fields) %}
+  {% set inputs = fields|rejectattr("kind", "equalto", "bool")|list %}
+  {% set toggles = fields|selectattr("kind", "equalto", "bool")|list %}
+  {% if inputs %}
+  <div class="fields">
+    {% for f in inputs %}{% set key = c.key(f.name) %}
+    <div class="field {% if f.wide %}wide{% endif %}">
+      <label class="label" for="{{ key }}">{{ f.label }}{% if f.required %}<span class="req" title="必填">*</span>{% endif %}</label>
+      {% if f.kind == "secret" and ch.secret_set[f.name] %}
+        <div class="secret" data-state="saved">
+          <div class="secret-saved">
+            <span class="secret-dots" aria-hidden="true">••••••••••••</span>
+            <span class="secret-ok"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>已保存</span>
+            <span class="secret-cleared">保存后将清除</span>
+            <span class="secret-actions">
+              <button type="button" class="link-btn" data-secret="edit">更换</button>
+              <button type="button" class="link-btn danger" data-secret="clear">清除</button>
+              <button type="button" class="link-btn" data-secret="undo">撤销</button>
+            </span>
+          </div>
+          <span class="secret-edit">
+            <input type="password" id="{{ key }}" name="{{ key }}" autocomplete="new-password" spellcheck="false" placeholder="输入新的{{ f.label }}">
+            <button type="button" class="link-btn" data-secret="cancel">取消</button>
+          </span>
+          <input type="checkbox" name="clear_{{ key }}" value="1" class="secret-clear" hidden>
+        </div>
+      {% elif f.kind == "secret" %}
+        <input type="password" id="{{ key }}" name="{{ key }}" autocomplete="new-password" spellcheck="false" placeholder="{{ f.placeholder }}">
+      {% else %}
+        <input id="{{ key }}" name="{{ key }}" value="{{ ch['values'][f.name] }}" placeholder="{{ f.placeholder }}" spellcheck="false" autocomplete="off">
+      {% endif %}
+      {% if f.hint %}<span class="hint">{{ f.hint }}</span>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% for f in toggles %}{% set key = c.key(f.name) %}
+  <label class="option">
+    <span>
+      <span class="label">{{ f.label }}</span>
+      {% if f.hint %}<span class="hint">{{ f.hint }}</span>{% endif %}
+    </span>
+    <input type="checkbox" class="switch" name="{{ key }}" value="1" {% if ch["values"][f.name] == "1" %}checked{% endif %}>
+  </label>
+  {% endfor %}
+{% endmacro %}
+
+{% block content %}
+{% include "icons.html" %}
+<div class="page-head">
+  <h1>设置</h1>
+  <p>教学网账号、推送平台和提醒规则。</p>
+</div>
+
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="设置分区">
+    <a href="#account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>教学网账号</a>
+    <a href="#push"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>推送通知<span class="nav-count">{{ enabled|length }}</span></a>
+    <a href="#rules"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/></svg>提醒规则</a>
+    <a href="#update"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg>pku3b 与更新{% if upd.available %}<span class="nav-dot" title="有新版本"></span>{% endif %}</a>
+  </nav>
+
+  <div class="settings-main">
+
+    {# ---------------------------------------------------------------- account #}
+    <section id="account" class="card">
+      <header class="card-head">
+        <div>
+          <h2>教学网账号</h2>
+          <p>pku-ddl 通过 pku3b 登录教学网读取作业。</p>
+        </div>
+      </header>
+      <div class="card-body">
+        <div class="account">
+          <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+          <div class="account-info">
+            <div class="account-name">{{ username or "尚未登录" }}</div>
+            <div class="account-state">
+              {% if not username %}<span class="badge badge-none">未配置</span>
+              {% elif status.fetch_error %}<span class="badge badge-critical">登录或抓取失败</span>
+              {% elif status.fetched_at %}<span class="badge badge-ok">正常 · {{ updated }}更新</span>
+              {% else %}<span class="badge badge-none">等待首次抓取</span>{% endif %}
+            </div>
+          </div>
+        </div>
+
+        {% if username %}<details class="account-edit"><summary class="btn btn-outline btn-sm">更换账号或密码</summary>{% endif %}
+        <form method="post" action="/account" class="account-form js-busy">
+          <div class="fields">
+            <label class="field">
+              <span class="label">学号</span>
+              <input name="username" value="{{ username or '' }}" autocomplete="username" required>
+            </label>
+            <label class="field">
+              <span class="label">密码</span>
+              <input name="password" type="password" autocomplete="current-password" required>
+            </label>
+          </div>
+          <div class="form-row">
+            <span class="hint">保存后会立即登录一次验证。密码交给 pku3b 保存在它的配置文件里（仅当前用户可读），本页面不保存也不会再显示。</span>
+            <button type="submit" class="btn btn-primary" data-busy="正在登录教学网…"><span>保存并登录</span></button>
+          </div>
+        </form>
+        {% if username %}</details>{% endif %}
+      </div>
+    </section>
+
+    {# ------------------------------------------------------------------- push #}
+    <section id="push" class="card">
+      <header class="card-head">
+        <div>
+          <h2>推送通知</h2>
+          <p>每条提醒会同时发送到所有已启用的平台。选择一个平台进行设置。</p>
+        </div>
+        <div class="enabled-marks" title="已启用的平台">
+          {% for c in enabled %}<span class="mark sm" style="--c: {{ c.color }}" title="{{ c.name }}"><svg><use href="#i-{{ c.icon }}"/></svg></span>{% else %}<span class="badge badge-none">未启用任何平台</span>{% endfor %}
+        </div>
+      </header>
+
+      <form method="post" action="/settings/push" id="push-form" class="js-dirty" autocomplete="off">
+        {# Enter in a text field submits this (the form's first submit button). #}
+        <button type="submit" name="action" value="save" class="sr-only" tabindex="-1" aria-hidden="true">保存</button>
+        <input type="hidden" name="active" value="">
+
+        <div class="picker" role="tablist" aria-label="推送平台">
+          {% for ch in channels %}{% set c = ch.c %}
+          <button type="button" class="tile" role="tab" data-channel="{{ c.id }}" aria-controls="panel-{{ c.id }}" aria-selected="false">
+            <span class="mark" style="--c: {{ c.color }}"><svg><use href="#i-{{ c.icon }}"/></svg></span>
+            <span class="tile-text">
+              <span class="tile-name">{{ c.name }}</span>
+              <span class="tile-tag">{{ c.tagline }}</span>
+            </span>
+            <span class="tile-state {% if ch.enabled and not ch.missing %}on{% elif ch.enabled %}warn{% endif %}"
+                  title="{% if ch.enabled and not ch.missing %}已启用{% elif ch.enabled %}已启用但未填完{% else %}未启用{% endif %}"></span>
+          </button>
+          {% endfor %}
+        </div>
+
+        {% for ch in channels %}{% set c = ch.c %}
+        <div class="panel" id="panel-{{ c.id }}" data-channel="{{ c.id }}" data-name="{{ c.name }}" role="tabpanel">
+          <div class="panel-head">
+            <span class="mark lg" style="--c: {{ c.color }}"><svg><use href="#i-{{ c.icon }}"/></svg></span>
+            <div class="panel-title">
+              <h3>{{ c.name }}<span class="panel-tag">{{ c.tagline }}</span></h3>
+              <p>{{ c.description }}{% if c.docs %} <a href="{{ c.docs }}" target="_blank" rel="noopener noreferrer">文档<svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>{% endif %}</p>
+            </div>
+            <label class="enable" title="启用后，提醒会发送到 {{ c.name }}">
+              <span class="enable-text">启用</span>
+              <input type="checkbox" class="switch" name="{{ c.enabled_key }}" value="1" {% if ch.enabled %}checked{% endif %}>
+            </label>
+          </div>
+
+          {% if ch.enabled and ch.missing %}
+          <div class="inline-note warn">已启用，但还没有填写 {{ ch.missing|join("、") }}，暂时不会发送。</div>
+          {% endif %}
+
+          {{ render_fields(c, ch, c.fields) }}
+        </div>
+        {% endfor %}
+
+        <footer class="card-foot">
+          <button type="submit" name="action" value="test:{{ channels[0].c.id }}" class="btn btn-outline js-test" data-busy="发送中…"
+                  title="先保存全部推送设置，再发送一条测试消息">
+            <svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/></svg><span>测试 {{ channels[0].c.name }}</span>
+          </button>
+          <span class="dirty-note"><span class="dot"></span>有未保存的更改</span>
+          <button type="submit" name="action" value="save" class="btn btn-primary">保存</button>
+        </footer>
+      </form>
+    </section>
+
+    {# ------------------------------------------------------------------ rules #}
+    <section id="rules" class="card">
+      <header class="card-head">
+        <div>
+          <h2>提醒规则</h2>
+          <p>只提醒未提交的作业。每个时间点对每份作业只提醒一次；老师延后截止时间会重新提醒。</p>
+        </div>
+      </header>
+      <form method="post" action="/settings/rules" class="js-dirty">
+        <div class="card-body">
+          <div class="field">
+            <span class="label">提醒时间</span>
+            <div class="chips" data-for="thresholds">
+              {% for h in threshold_presets %}
+              <button type="button" class="chip-toggle" data-hours="{{ h }}">截止前 {{ h }} 小时</button>
+              {% endfor %}
+            </div>
+            <input id="thresholds" name="thresholds_hours" value="{{ s.thresholds_hours }}" placeholder="5" spellcheck="false">
+            <span class="hint">点选常用时间，或直接编辑：小时数用逗号分隔，支持小数，例如 <code>24, 5, 0.5</code>。</span>
+          </div>
+          <div class="fields">
+            <label class="field">
+              <span class="label">检查间隔</span>
+              <select name="interval_minutes">
+                {% set current = s.interval_minutes|int %}
+                {% for m in interval_options %}
+                <option value="{{ m }}" {% if m == current %}selected{% endif %}>每 {{ m }} 分钟</option>
+                {% endfor %}
+                {% if current not in interval_options %}
+                <option value="{{ current }}" selected>每 {{ current }} 分钟</option>
+                {% endif %}
+              </select>
+              <span class="hint">pku3b 会缓存教学网数据 1 小时，所以新作业和提交状态最多晚 1 小时同步；“立即刷新”会跳过缓存。</span>
+            </label>
+            <div class="field">
+              <label class="label" for="public_url">通知点击后打开</label>
+              <span class="input-group">
+                <input name="public_url" id="public_url" value="{{ s.public_url }}" placeholder="https://…" spellcheck="false">
+                <button type="button" class="btn btn-outline" data-fill-origin="public_url">使用当前地址</button>
+              </span>
+              <span class="hint">留空则通知不带链接。</span>
+            </div>
+          </div>
+        </div>
+        <footer class="card-foot">
+          <span class="dirty-note"><span class="dot"></span>有未保存的更改</span>
+          <button type="submit" class="btn btn-primary">保存提醒规则</button>
+        </footer>
+      </form>
+    </section>
+
+    {# ----------------------------------------------------------------- update #}
+    <section id="update" class="card">
+      <header class="card-head">
+        <div>
+          <h2>pku3b 与更新</h2>
+          <p>pku-ddl 通过 pku3b 访问教学网。新版本要先通过兼容检查才会替换，失败时保留当前版本。</p>
+        </div>
+      </header>
+      <div class="card-body">
+        {% set p = upd.probe %}
+        <div class="account">
+          <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></svg></span>
+          <div class="account-info">
+            <div class="account-name">
+              {% if p.version %}pku3b {{ p.version }}{% else %}pku3b 不可用{% endif %}
+            </div>
+            <div class="account-state">
+              {% if p.ok %}<span class="badge badge-ok">可以使用</span>
+              {% elif p.version %}<span class="badge badge-critical">缺少 {{ p.missing|join("、") }}</span>
+              {% else %}<span class="badge badge-critical">{{ p.error }}</span>{% endif %}
+              {% if upd.available %}<span class="badge badge-soon">新版本 {{ upd.latest }}</span>{% endif %}
+            </div>
+          </div>
+          <div class="update-actions">
+            <form method="post" action="/update/check">
+              <button type="submit" class="btn btn-outline btn-sm" data-busy="检查中…"><span>检查更新</span></button>
+            </form>
+            {% if upd.managed and (upd.available or not p.ok) %}
+            <form method="post" action="/update/install">
+              <button type="submit" class="btn btn-primary btn-sm" data-busy="正在更新…"><span>{% if not p.version %}下载 pku3b{% elif upd.latest and upd.available %}更新到 {{ upd.latest }}{% else %}重新下载{% endif %}</span></button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="hint">
+          {% if upd.latest %}最新可用版本是 {% if upd.page %}<a href="{{ upd.page }}" target="_blank" rel="noopener noreferrer">{{ upd.latest }}</a>{% else %}{{ upd.latest }}{% endif %}{% if upd.published_date %}（{{ upd.published_date }} 发布）{% endif %}{% if upd.official %}，官方最新为 {{ upd.official }}{% endif %}，{{ upd.checked }}检查。
+          {% if upd.official_ahead %}官方刚发布了新版本，可用版本通常会在几小时内自动构建好。{% endif %}
+          {% elif upd.attempted_at %}{{ upd.attempted }}检查过，没能取得版本信息。
+          {% else %}还没有检查过更新。{% endif %}
+          {% if p.version and not p.ok %}当前 pku3b 缺少 pku-ddl 需要的功能，请换用支持 <code>a ls --json</code> 的版本。{% endif %}
+        </div>
+        {% if upd.error %}<div class="inline-note warn">{{ upd.error }}</div>{% endif %}
+
+        <form method="post" action="/settings/update" class="js-autosubmit option">
+          <span>
+            <label class="label" for="pku3b_update_hours">自动更新</label>
+            <span class="hint">{% if upd.managed %}按这个间隔检查新版本，通过兼容检查就自动安装，并用它抓取一次确认可用。{% else %}按这个间隔检查新版本并在这里提示。{% endif %}</span>
+          </span>
+          <span class="input-group">
+            {% set current = s.pku3b_update_hours|int %}
+            <select id="pku3b_update_hours" name="pku3b_update_hours">
+              {% for hours, label in update_intervals %}
+              <option value="{{ hours }}" {% if hours == current %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <noscript><button type="submit" class="btn btn-outline btn-sm">保存</button></noscript>
+          </span>
+        </form>
+        {% if not upd.managed %}
+        <div class="inline-note">当前使用环境变量 <code>PKU3B_BIN</code> 指定的 pku3b，pku-ddl 只提示新版本，不会替换它。去掉这个变量后即可由 pku-ddl 自动管理和更新。</div>
+        {% endif %}
+      </div>
+      <dl class="card-body info about">
+        <dt>pku-ddl</dt><dd>{{ version }}</dd>
+        <dt>pku3b 路径</dt><dd><code>{{ upd.binary }}</code></dd>
+        <dt>更新来源</dt><dd><a href="https://github.com/{{ upd.repo }}/releases" target="_blank" rel="noopener noreferrer">github.com/{{ upd.repo }}</a></dd>
+        <dt>教学网时区</dt><dd>{{ cfg.timezone }}</dd>
+        <dt>访问密码</dt><dd>{% if cfg.password %}已启用{% else %}未启用，仅适合在可信网络中使用{% endif %}</dd>
+      </dl>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  // -- platform picker ----------------------------------------------------
+  const form = document.getElementById("push-form");
+  const tiles = [...document.querySelectorAll(".tile")];
+  const panels = [...document.querySelectorAll(".panel")];
+  function show(id, updateHash) {
+    if (!tiles.some(t => t.dataset.channel === id)) id = tiles[0].dataset.channel;
+    for (const t of tiles) t.setAttribute("aria-selected", String(t.dataset.channel === id));
+    for (const p of panels) p.hidden = p.dataset.channel !== id;
+    form.elements.active.value = id;
+    const testBtn = form.querySelector(".js-test");
+    const panel = panels.find(p => p.dataset.channel === id);
+    testBtn.value = "test:" + id;
+    testBtn.querySelector("span").textContent = "测试 " + panel.dataset.name;
+    if (updateHash) history.replaceState(null, "", "#push-" + id);
+  }
+
+  // -- saved secrets: show a compact "saved" row; edit or clear on demand --
+  form.addEventListener("click", e => {
+    const b = e.target.closest("[data-secret]");
+    if (!b) return;
+    const box = b.closest(".secret");
+    const input = box.querySelector(".secret-edit input");
+    const clear = box.querySelector(".secret-clear");
+    const act = b.dataset.secret;
+    if (act === "edit") { box.dataset.state = "edit"; input.focus(); }
+    if (act === "cancel") { box.dataset.state = "saved"; input.value = ""; }
+    if (act === "clear") { box.dataset.state = "cleared"; clear.checked = true; }
+    if (act === "undo") { box.dataset.state = "saved"; clear.checked = false; }
+    form.classList.add("dirty");
+  });
+  for (const t of tiles) t.addEventListener("click", () => show(t.dataset.channel, true));
+  const fromHash = location.hash.startsWith("#push-") ? location.hash.slice(6) : "";
+  const firstOn = tiles.find(t => t.querySelector(".tile-state.on, .tile-state.warn"));
+  show(fromHash || (firstOn || tiles[0]).dataset.channel, false);
+  if (fromHash) document.getElementById("push").scrollIntoView();
+
+  // -- unsaved changes ----------------------------------------------------
+  for (const f of document.querySelectorAll("form.js-dirty")) {
+    const mark = () => f.classList.add("dirty");
+    f.addEventListener("input", mark);
+    f.addEventListener("change", mark);
+  }
+
+  // -- toggles that save on change -------------------------------------------
+  for (const f of document.querySelectorAll("form.js-autosubmit")) {
+    f.addEventListener("change", () => f.requestSubmit());
+  }
+
+  // -- busy buttons -------------------------------------------------------
+  document.addEventListener("submit", e => {
+    const b = e.submitter;
+    if (!b || !b.dataset.busy) return;
+    setTimeout(() => {
+      b.disabled = true;
+      const label = b.querySelector("span");
+      if (label) label.textContent = b.dataset.busy;
+    });
+  });
+
+  // -- threshold chips ----------------------------------------------------
+  const th = document.getElementById("thresholds");
+  const chips = [...document.querySelectorAll(".chip-toggle")];
+  const parse = () => th.value.split(/[,，\s]+/).map(Number).filter(n => n > 0);
+  function sync() {
+    const set = new Set(parse());
+    for (const c of chips) c.classList.toggle("on", set.has(Number(c.dataset.hours)));
+  }
+  for (const c of chips) c.addEventListener("click", () => {
+    const set = new Set(parse()), h = Number(c.dataset.hours);
+    set.has(h) ? set.delete(h) : set.add(h);
+    th.value = [...set].sort((a, b) => b - a).join(", ");
+    th.dispatchEvent(new Event("input", { bubbles: true }));
+    sync();
+  });
+  th.addEventListener("input", sync);
+  sync();
+
+  // -- "use current address" ----------------------------------------------
+  for (const b of document.querySelectorAll("[data-fill-origin]")) {
+    b.addEventListener("click", () => {
+      const input = document.getElementById(b.dataset.fillOrigin);
+      input.value = location.origin + "/";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  // -- highlight the section in view --------------------------------------
+  const links = [...document.querySelectorAll(".settings-nav a")];
+  const io = new IntersectionObserver(entries => {
+    for (const en of entries) if (en.isIntersecting) {
+      for (const l of links) l.classList.toggle("active", l.hash === "#" + en.target.id);
+    }
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  for (const s of document.querySelectorAll(".settings-main > section")) io.observe(s);
+})();
+</script>
+{% endblock %}

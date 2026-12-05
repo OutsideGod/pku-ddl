@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="stats">
+  <div class="stat stat-next {% if b.next %}lvl-{{ b.next.level }}{% endif %}">
+    <div class="stat-label">下一个截止</div>
+    {% if b.next %}
+      <div class="stat-value" data-deadline="{{ b.next.deadline_iso }}">{{ b.next.remaining }}</div>
+      <div class="stat-sub" title="{{ b.next.a.title }}">{{ b.next.a.title }} · {{ b.next.a.course }}</div>
+    {% else %}
+      <div class="stat-value muted">暂无</div>
+      <div class="stat-sub">没有待完成的截止时间</div>
+    {% endif %}
+  </div>
+  <div class="stat">
+    <div class="stat-label">24 小时内</div>
+    <div class="stat-value {% if b.within_24h %}text-soon{% endif %}">{{ b.within_24h }}</div>
+    <div class="stat-sub">项作业</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">7 天内</div>
+    <div class="stat-value">{{ b.within_7d }}</div>
+    <div class="stat-sub">项作业</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">未完成</div>
+    <div class="stat-value">{{ b.pending }}</div>
+    <div class="stat-sub">已完成 {{ b.done|length }}{% if b.overdue %} · 逾期 {{ b.overdue }}{% endif %}</div>
+  </div>
+</section>
+
+<div class="section-head">
+  <h1>作业</h1>
+  <form method="post" action="/refresh" class="js-busy">
+    <button type="submit" class="btn btn-outline" data-busy="刷新中…">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/></svg>
+      <span>立即刷新</span>
+    </button>
+  </form>
+</div>
+
+{% if not b.groups %}
+  <div class="empty">
+    {% if status.fetched_at %}
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+      <h2>全部完成</h2>
+      <p>目前没有未提交的作业。</p>
+    {% else %}
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 1.5M9 3h6"/></svg>
+      <h2>还没有数据</h2>
+      <p>先在 <a href="/settings">设置</a> 里登录教学网账号。</p>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% for key, title, items in b.groups %}
+<section class="group group-{{ key }}">
+  <h2 class="group-title">{{ title }}<span class="count">{{ items|length }}</span></h2>
+  <ul class="tasks">
+    {% for i in items %}
+    <li class="task lvl-{{ i.level }}">
+      <span class="course-bar c{{ i.color }}" aria-hidden="true"></span>
+      <div class="task-main">
+        <div class="task-title">{{ i.a.title }}</div>
+        <div class="task-meta">
+          <span class="chip c{{ i.color }}">{{ i.a.course }}</span>
+          <span class="task-time">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ i.deadline_label }}
+          </span>
+        </div>
+      </div>
+      <div class="task-side">
+        {% if i.level == "overdue" %}
+          <span class="badge badge-overdue">已截止</span>
+        {% elif i.level == "none" %}
+          <span class="badge badge-none">无期限</span>
+        {% else %}
+          <span class="badge badge-{{ i.level }}" data-deadline="{{ i.deadline_iso }}">{{ i.remaining }}</span>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+
+{% if b.done %}
+<details class="group group-done">
+  <summary class="group-title">
+    <svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>已完成<span class="count">{{ b.done|length }}</span>
+  </summary>
+  <ul class="tasks">
+    {% for i in b.done %}
+    <li class="task lvl-done">
+      <span class="course-bar c{{ i.color }}" aria-hidden="true"></span>
+      <div class="task-main">
+        <div class="task-title">{{ i.a.title }}</div>
+        <div class="task-meta">
+          <span class="chip c{{ i.color }}">{{ i.a.course }}</span>
+          {% if i.a.last_attempt %}<span class="task-time">提交于 {{ i.a.last_attempt }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="task-side">
+        <span class="badge badge-done"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>已提交</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Live countdowns, matching the server's wording.
+  function fmt(ms) {
+    const m = Math.max(0, Math.floor(ms / 60000));
+    const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60;
+    if (d) return `${d}天${h}小时`;
+    if (h) return `${h}小时${mm}分`;
+    return `${mm}分钟`;
+  }
+  function tick() {
+    for (const el of document.querySelectorAll("[data-deadline]")) {
+      if (!el.dataset.deadline) continue;
+      const ms = new Date(el.dataset.deadline) - Date.now();
+      el.textContent = ms > 0 ? fmt(ms) : "已截止";
+    }
+  }
+  tick();
+  setInterval(tick, 30000);
+  // Pick up new data from the background checks while the tab is open.
+  setInterval(() => { if (document.visibilityState === "visible") location.reload(); }, 10 * 60000);
+  for (const f of document.querySelectorAll("form.js-busy")) {
+    f.addEventListener("submit", () => {
+      const b = f.querySelector("button");
+      b.disabled = true;
+      b.classList.add("busy");
+      b.querySelector("span").textContent = b.dataset.busy;
+    });
+  }
+</script>
+{% endblock %}

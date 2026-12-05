@@ -1,0 +1,21 @@
+# docker compose up -d --build
+# Then open http://127.0.0.1:8080 and log in to the course website under 设置.
+services:
+  pku-ddl:
+    build: .
+    image: pku-ddl
+    restart: unless-stopped
+    ports:
+      # Only reachable from this machine. To open it to other devices, put it
+      # behind an HTTPS reverse proxy and set PKU_DDL_PASSWORD.
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Ask for a password (user name "admin") before showing the page.
+      PKU_DDL_PASSWORD: ""
+      # The address you open the page at; notifications link to it.
+      PKU_DDL_PUBLIC_URL: ""
+    volumes:
+      - pku-ddl-data:/data
+
+volumes:
+  pku-ddl-data:

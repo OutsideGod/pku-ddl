@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}PKU DDL{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2394070a'/%3E%3Ccircle cx='16' cy='17' r='8' fill='none' stroke='white' stroke-width='2.5'/%3E%3Cpath d='M16 13v4l3 2' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css?v={{ version }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 1.5M9 3h6"/></svg>
+        </span>
+        PKU DDL
+      </a>
+      <nav class="tabs">
+        <a href="/" {% if page == "index" %}class="active"{% endif %}>作业</a>
+        <a href="/settings" {% if page == "settings" %}class="active"{% endif %}>设置</a>
+      </nav>
+      <div class="sync {% if status.fetch_error %}bad{% elif status.fetched_at %}ok{% endif %}" title="上次成功抓取教学网的时间">
+        <span class="dot"></span>
+        {% if status.fetch_error %}抓取失败{% elif status.fetched_at %}{{ updated }}更新{% else %}尚未抓取{% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if msg %}<div class="alert ok"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><div>{{ msg }}</div></div>{% endif %}
+    {% if err %}<div class="alert bad"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><div class="pre">{{ err }}</div></div>{% endif %}
+    {% if status.fetch_error and not err %}
+      <div class="alert bad"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+        <div><strong>抓取教学网失败</strong>，{% if status.fetched_at %}下面显示的是上一次成功的结果。{% elif page != "settings" %}请先在 <a href="/settings#account">设置</a> 里填写学号和密码。{% endif %}<pre>{{ status.fetch_error }}</pre></div></div>
+    {% endif %}
+    {% if status.notify_error %}
+      <div class="alert warn"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/></svg>
+        <div><strong>推送失败</strong>，下次检查时会重试：{{ status.notify_error }}</div></div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">pku-ddl {{ version }} · 数据来自 pku3b</footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
