@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
 import subprocess
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 
 class FetchError(RuntimeError):
@@ -47,7 +49,11 @@ class Assignment:
         )
 
 
-def parse_assignments(raw: str) -> list[Assignment]:
+def parse_assignments(raw: str, timezone: str = "Asia/Shanghai") -> list[Assignment]:
+    """Parse `pku3b a ls --json`. pku3b reads the course website's times as
+    local time of the machine it runs on, which pku-ddl sets with TZ; Windows
+    ignores TZ, so keep the clock time and put it in ``timezone``."""
+    tz = ZoneInfo(timezone)
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as e:
@@ -59,9 +65,12 @@ def parse_assignments(raw: str) -> list[Assignment]:
     items = []
     for d in data:
         try:
-            items.append(Assignment.from_json(d))
-        except (KeyError, TypeError, ValueError):
+            a = Assignment.from_json(d)
+        except (AttributeError, KeyError, TypeError, ValueError):
             continue  # skip a malformed item rather than failing the whole run
+        if a.deadline is not None:
+            a = dataclasses.replace(a, deadline=a.deadline.replace(tzinfo=tz))
+        items.append(a)
     return items
 
 
@@ -86,6 +95,8 @@ def _run_pku3b(
             input=stdin_text if stdin_text is not None else "",
             capture_output=True,
             text=True,
+            encoding="utf-8",  # pku3b speaks UTF-8, whatever the system's code page
+            errors="replace",
             timeout=timeout,
         )
     except FileNotFoundError as e:
@@ -106,7 +117,7 @@ def fetch_assignments(
     if force:
         args.append("--force")
     args += ["list", "--all", "--json"]
-    return parse_assignments(_run_pku3b(pku3b_bin, args, timezone, timeout))
+    return parse_assignments(_run_pku3b(pku3b_bin, args, timezone, timeout), timezone)
 
 
 def get_username(pku3b_bin: str) -> str | None:

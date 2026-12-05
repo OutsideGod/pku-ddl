@@ -1,17 +1,14 @@
 import json
-import sys
 import threading
 from datetime import UTC
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from pathlib import Path
 
 import pytest
+from fakes import WINDOWS, place, script
 from fastapi.testclient import TestClient
 
 from pku_ddl.config import Config
 from pku_ddl.web import create_app
-
-FAKE = Path(__file__).with_name("fake_pku3b.py")
 
 
 @pytest.fixture
@@ -41,9 +38,7 @@ def ntfy():
 def make_client(tmp_path, monkeypatch, password=""):
     from datetime import datetime
     monkeypatch.setenv("FAKE_PKU3B_BASE", datetime.now(UTC).isoformat())
-    wrapper = tmp_path / "pku3b"
-    wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {FAKE} \"$@\"\n")
-    wrapper.chmod(0o755)
+    wrapper = place(tmp_path / "pku3b", script())
     cfg = Config(data_dir=tmp_path / "data", host="127.0.0.1", port=0,
                  password=password, username="admin", pku3b_bin=str(wrapper),
                  timezone="Asia/Shanghai", pku3b_timeout=30)
@@ -292,6 +287,7 @@ def test_origin_may_match_public_url(tmp_path, monkeypatch):
     assert no_origin.status_code == 403
 
 
+@pytest.mark.skipif(WINDOWS, reason="file modes are a POSIX feature")
 def test_database_is_private(tmp_path, monkeypatch):
     make_client(tmp_path, monkeypatch)
     assert (tmp_path / "data" / "pku-ddl.sqlite3").stat().st_mode & 0o077 == 0

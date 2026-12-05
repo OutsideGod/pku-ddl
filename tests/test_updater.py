@@ -2,16 +2,15 @@
 
 import io
 import json
-import sys
 import tarfile
 import threading
 import zipfile
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import unquote_plus
 
 import pytest
+from fakes import WINDOWS, place, script
 from fastapi.testclient import TestClient
 
 from pku_ddl import updater
@@ -19,17 +18,20 @@ from pku_ddl.config import Config
 from pku_ddl.updater import UpdateError, is_newer, parse_version, probe
 from pku_ddl.web import create_app
 
-FAKE = Path(__file__).with_name("fake_pku3b.py")
 TARGET = "x86_64-unknown-linux-gnu"
 FORK = "someone/pku3b"
 
 
 def fake_binary(version="0.16.2", json_support=True) -> str:
-    """A pku3b stand-in: a shell script around tests/fake_pku3b.py."""
-    env = f"export FAKE_PKU3B_VERSION={version}\n"
+    env = {"FAKE_PKU3B_VERSION": version}
     if not json_support:
-        env += "export FAKE_PKU3B_NO_JSON=1\n"
-    return f'#!/bin/sh\n{env}exec {sys.executable} {FAKE} "$@"\n'
+        env["FAKE_PKU3B_NO_JSON"] = "1"
+    return script(**env)
+
+
+# These install a downloaded stand-in as data/bin/pku3b(.exe) and run it,
+# which on Windows would take a real executable rather than a script.
+installs = pytest.mark.skipif(WINDOWS, reason="needs a real executable on Windows")
 
 
 def tarball(version, script, name="pku3b") -> bytes:
@@ -45,7 +47,7 @@ def tarball(version, script, name="pku3b") -> bytes:
 @pytest.fixture
 def github():
     """Serves /repos/<repo>/releases/latest and /dl/<asset>. ``publish(version,
-    script)`` sets the latest release of the repo updates come from (FORK);
+    program)`` sets the latest release of the repo updates come from (FORK);
     ``official(version)`` that of the official pku3b."""
     files: dict[str, bytes] = {}
     hits: list[str] = []
@@ -65,9 +67,9 @@ def github():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"
 
-    def publish(version, script, asset_target=TARGET):
+    def publish(version, program, asset_target=TARGET):
         asset = f"pku3b-{version}-{asset_target}.tar.gz"
-        files[f"/dl/{asset}"] = tarball(version, script)
+        files[f"/dl/{asset}"] = tarball(version, program)
         files[f"/repos/{FORK}/releases/latest"] = json.dumps({
             "tag_name": version, "html_url": f"{base}/release/{version}",
             "published_at": "2026-12-20T08:00:00Z",
@@ -100,13 +102,6 @@ def make(tmp_path, api, pku3b_bin=""):
     return TestClient(app), app.state.service
 
 
-def place(path: Path, script: str) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(script)
-    path.chmod(0o755)
-    return path
-
-
 def test_versions():
     assert parse_version("pku3b 0.16.2\nbuild_target: x") == (0, 16, 2)
     assert is_newer("0.17.0", "0.16.2") and is_newer("0.16.10", "0.16.9")
@@ -122,6 +117,7 @@ def test_probe(tmp_path):
     assert probe(str(tmp_path / "missing")).error == "找不到 pku3b"
 
 
+@installs
 def test_download_pku3b_on_first_run(tmp_path, github):
     api, publish, _ = github
     publish("0.17.0", fake_binary("0.17.0"))
@@ -139,6 +135,7 @@ def test_download_pku3b_on_first_run(tmp_path, github):
     assert "pku3b 0.17.0" in client.get("/settings").text
 
 
+@installs
 def test_incompatible_release_is_not_installed(tmp_path, github):
     api, publish, _ = github
     managed = place(tmp_path / "data" / "bin" / "pku3b", fake_binary("0.16.2"))
@@ -154,6 +151,7 @@ def test_incompatible_release_is_not_installed(tmp_path, github):
     assert "未通过检查" in client.get("/settings").text
 
 
+@installs
 def test_update_keeps_previous_binary(tmp_path, github):
     api, publish, _ = github
     managed = place(tmp_path / "data" / "bin" / "pku3b", fake_binary("0.16.2"))
@@ -179,6 +177,7 @@ def test_pku3b_bin_is_never_replaced(tmp_path, github):
     assert "0.16.2" in own.read_text()
 
 
+@installs
 def test_auto_update_follows_the_chosen_interval(tmp_path, github):
     api, publish, hits = github
     place(tmp_path / "data" / "bin" / "pku3b", fake_binary("0.16.2"))
@@ -201,6 +200,7 @@ def test_auto_update_follows_the_chosen_interval(tmp_path, github):
     assert 'value="6" selected' in client.get("/settings").text
 
 
+@installs
 def test_official_release_not_yet_built(tmp_path, github):
     api, publish, _ = github
     place(tmp_path / "data" / "bin" / "pku3b", fake_binary("0.17.0"))
@@ -266,6 +266,7 @@ def test_extract_reads_only_the_binary():
         updater._extract(b"not an archive", "pku3b")
 
 
+@installs
 def test_newer_system_pku3b_wins_over_old_download(tmp_path, monkeypatch):
     system_dir = tmp_path / "system-bin"
     place(system_dir / "pku3b", fake_binary("0.18.0"))
@@ -275,6 +276,7 @@ def test_newer_system_pku3b_wins_over_old_download(tmp_path, monkeypatch):
     assert service.pku3b_bin == str(system_dir / "pku3b") and not managed.exists()
 
 
+@installs
 def test_newer_download_is_kept(tmp_path, monkeypatch):
     system_dir = tmp_path / "system-bin"
     place(system_dir / "pku3b", fake_binary("0.16.2"))

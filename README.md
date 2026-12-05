@@ -64,18 +64,38 @@ docker run -d --name pku-ddl --restart unless-stopped \
   ghcr.io/outsidegod/pku-ddl:latest
 ```
 
-### 方式二：直接运行（电脑或服务器）
+### 方式二：在自己的电脑上运行（Windows / macOS / Linux）
 
-需要 Python 3.11 及以上。
+需要 Python 3.11 及以上。Windows 可以从 [python.org](https://www.python.org/downloads/) 安装，安装时勾选 “Add python.exe to PATH”。
+
+在终端（Windows 上是 PowerShell）里安装：
 
 ```sh
-pipx install git+https://github.com/OutsideGod/pku-ddl.git
-pku-ddl
+# Windows
+pip install https://github.com/OutsideGod/pku-ddl/archive/refs/heads/main.zip
+# macOS / Linux（用 pipx 装进独立环境）
+pipx install https://github.com/OutsideGod/pku-ddl/archive/refs/heads/main.zip
 ```
 
-打开 <http://127.0.0.1:8080>。如果还没有安装 pku3b，可以在 **设置 → pku3b 与更新** 里一键下载（目前提供 Linux x86_64、macOS Apple Silicon 和 Windows x64 的预编译版本），也可以用 `PKU3B_BIN` 指定已有的 pku3b。
+然后启动：
 
-数据默认保存在 `~/.local/share/pku-ddl`（Windows 为 `%LOCALAPPDATA%\pku-ddl`）。目前只在 Linux 上测试过；macOS 和 Windows 理论上可用，Windows 上需要系统时区为北京时间。
+```sh
+pku-ddl --open
+```
+
+`--open` 会在启动后用浏览器打开 <http://127.0.0.1:8080>，所有操作都在这个网页上完成：
+
+1. **设置 → pku3b 与更新**：点“下载 pku3b”（提供 Windows x64、macOS Apple Silicon 和 Linux x86_64 的预编译版本；其他平台请自行编译，再用 `PKU3B_BIN` 指定）。
+2. **设置 → 教学网账号**：填写学号和密码。
+3. **设置 → 推送通知**：选择推送平台。
+
+几点说明：
+
+- 终端窗口关掉，pku-ddl 也就停了；电脑关机或睡眠时同样收不到提醒。想随时收到提醒，更适合部署在服务器上。
+- Windows 开机自动运行：按 Win+R 输入 `shell:startup` 打开“启动”文件夹，在里面新建快捷方式，目标填 `pku-ddl.exe` 的完整路径（在 PowerShell 里运行 `where.exe pku-ddl` 可以查到）。
+- 提示找不到 `pip` 或 `pku-ddl` 时，改用 `py -m pip install …` 和 `py -m pku_ddl --open`。
+- 升级：Windows 运行 `pip install --upgrade` 加上面的链接，pipx 运行 `pipx upgrade pku-ddl`。
+- 数据保存在 `%LOCALAPPDATA%\pku-ddl`（Windows）或 `~/.local/share/pku-ddl`。自动测试在 Linux、macOS 和 Windows 上都会运行。
 
 ### 方式三：systemd 服务
 

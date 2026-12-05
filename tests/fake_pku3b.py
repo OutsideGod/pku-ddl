@@ -9,6 +9,10 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 
+# Like pku3b, read and write UTF-8 whatever the system's code page.
+for stream in (sys.stdin, sys.stdout, sys.stderr):
+    stream.reconfigure(encoding="utf-8")
+
 args = sys.argv[1:]
 # Version and help output, as checked by the updater. FAKE_PKU3B_VERSION sets
 # the version; FAKE_PKU3B_NO_JSON pretends to be a pku3b without `--json`.
@@ -36,7 +40,7 @@ if state:
     if args[:1] == ["init"]:
         user = args[args.index("--username") + 1]
         pw = sys.stdin.readline().rstrip("\n")
-        with open(cred, "w") as f:
+        with open(cred, "w", encoding="utf-8") as f:
             json.dump({"username": user, "password": pw}, f)
         print("Configuration initialized.")
         sys.exit(0)
@@ -44,7 +48,7 @@ if state:
         if not os.path.exists(cred):
             print("Error: fail to read config", file=sys.stderr)
             sys.exit(1)
-        with open(cred) as f:
+        with open(cred, encoding="utf-8") as f:
             print(json.load(f)["username"])
         sys.exit(0)
     if args[:2] == ["cache", "clean"]:
@@ -52,7 +56,7 @@ if state:
     if not os.path.exists(cred):
         saved = {}
     else:
-        with open(cred) as f:
+        with open(cred, encoding="utf-8") as f:
             saved = json.load(f)
     if saved.get("password", "wrong") == "wrong":
         print("Error: IAAA 登录失败：用户名或密码错误", file=sys.stderr)
