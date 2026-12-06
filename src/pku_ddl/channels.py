@@ -181,12 +181,21 @@ def clean_bark_sound(name: str) -> str:
     return name
 
 
+def clean_bark_volume(text: str) -> str:
+    """Critical-alert volume, 0 to 10. Empty leaves it to Bark (5)."""
+    text = text.strip()
+    if text and not (text.isdigit() and 0 <= int(text) <= 10):
+        raise ValueError("音量需要是 0 到 10 的整数")
+    return str(int(text)) if text else ""
+
+
 def _bark_normalize(v: dict) -> dict:
     server, key = split_bark_url(v["url"] or "https://api.day.app")
     v["url"] = server
     if key and not v.get("key"):
         v["key"] = key
     v["sound"] = clean_bark_sound(v["sound"])
+    v["volume"] = clean_bark_volume(v["volume"])
     return v
 
 
@@ -197,6 +206,8 @@ def send_bark(v: dict, n: Notice) -> None:
            "level": "critical"}
     if v["sound"]:
         msg["sound"] = v["sound"]
+    if v["volume"]:
+        msg["volume"] = int(v["volume"])
     if n.click:
         msg["url"] = n.click
     _check(post_json(v["url"].rstrip("/") + "/push", msg), "code", (200,))
@@ -321,6 +332,8 @@ CHANNELS: dict[str, Channel] = {c.id: c for c in [
             Field("sound", "铃声", placeholder="留空则跟随 App，例如 minuet", wide=True,
                   hint="填 Bark App 铃声列表里的名字，自己导入的铃声也可以，不用加 .caf。"
                        "名字对不上时手机会响默认铃声，点“测试”就能试听。"),
+            Field("volume", "音量", placeholder="0–10，留空为 5",
+                  hint="重要提醒的音量，不跟随手机音量。0 为静音，10 最响。"),
         ),
         send=send_bark, normalize=_bark_normalize,
     ),

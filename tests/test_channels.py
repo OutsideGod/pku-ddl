@@ -151,6 +151,21 @@ def test_bark_custom_sound_names():
             apply_form(c, {**form, "bark_sound": bad}, stored)
 
 
+def test_bark_volume(sent):
+    deliver("bark", key="K", volume="")
+    assert "volume" not in sent[-1]["body"]
+    deliver("bark", key="K", volume="7")
+    assert sent[-1]["body"]["volume"] == 7
+    c = CHANNELS["bark"]
+    stored = settings_for("bark", key="K")
+    form = {"bark_url": "https://api.day.app"}
+    for typed, saved in [(" 7 ", "7"), ("0", "0"), ("10", "10"), ("07", "7"), ("", "")]:
+        assert apply_form(c, {**form, "bark_volume": typed}, stored)["bark_volume"] == saved
+    for bad in ("11", "-1", "5.5", "响"):
+        with pytest.raises(ValueError):
+            apply_form(c, {**form, "bark_volume": bad}, stored)
+
+
 def test_unexpected_send_errors_become_push_errors(monkeypatch):
     import http.client
 
