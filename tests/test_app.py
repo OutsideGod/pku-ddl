@@ -171,7 +171,7 @@ def test_bark_and_ntfy_together(tmp_path, monkeypatch, ntfy):
     ntfy_msgs = [m for m in received if m["path"] == "/"]
     assert len(bark) == 1 and len(ntfy_msgs) == 1
     assert bark[0]["device_key"] == "DeviceKey123"
-    assert bark[0]["level"] == "timeSensitive"
+    assert bark[0]["level"] == "critical"
     assert bark[0]["group"] == "PKU DDL"
     assert "第十二周作业" in bark[0]["title"] and "DDL" in bark[0]["title"]
 
@@ -195,7 +195,7 @@ def test_save_and_test_button(tmp_path, monkeypatch, ntfy):
         "bark_url": f"{url}/K1/",
     })
     assert "测试推送已发送" in r.text
-    assert received[-1]["level"] == "active"
+    assert received[-1]["level"] == "critical"
     assert service.store.get_setting("bark_key") == "K1"  # saved first
     r = client.post("/settings/push", data={"action": "test:gotify"})
     assert "Gotify 测试推送失败" in r.text and "还没有填写" in r.text

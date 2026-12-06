@@ -133,10 +133,10 @@ def test_bark_sound_is_sent_for_every_push(sent):
     assert "sound" not in sent[-1]["body"]
     deliver("bark", key="K", sound="我的闹钟")
     assert sent[-1]["body"]["sound"] == "我的闹钟"
-    assert sent[-1]["body"]["level"] == "timeSensitive" and "call" not in sent[-1]["body"]
+    assert sent[-1]["body"]["level"] == "critical" and "call" not in sent[-1]["body"]
     CHANNELS["bark"].deliver(settings_for("bark", key="K", sound="我的闹钟"),
                              Notice(title="t", body="b", test=True))
-    assert sent[-1]["body"]["sound"] == "我的闹钟" and sent[-1]["body"]["level"] == "active"
+    assert sent[-1]["body"]["sound"] == "我的闹钟" and sent[-1]["body"]["level"] == "critical"
 
 
 def test_bark_custom_sound_names():

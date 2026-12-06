@@ -192,7 +192,9 @@ def _bark_normalize(v: dict) -> dict:
 
 def send_bark(v: dict, n: Notice) -> None:
     msg = {"device_key": v["key"], "title": n.title, "body": n.body, "group": "PKU DDL",
-           "level": "active" if n.test else "timeSensitive"}
+           # Critical alerts sound through Focus and the silent switch. Tests
+           # use the same level, so they show what a reminder will do.
+           "level": "critical"}
     if v["sound"]:
         msg["sound"] = v["sound"]
     if n.click:
@@ -203,7 +205,7 @@ def send_bark(v: dict, n: Notice) -> None:
 def send_ntfy(v: dict, n: Notice) -> None:
     msg = {
         "topic": v["topic"], "title": n.title, "message": n.body,
-        "priority": 3 if n.test else 5 if n.urgent else 4,
+        "priority": 5 if n.urgent else 4,
         "tags": ["white_check_mark" if n.test else "alarm_clock"],
     }
     if n.click:
@@ -214,7 +216,7 @@ def send_ntfy(v: dict, n: Notice) -> None:
 
 def send_gotify(v: dict, n: Notice) -> None:
     msg = {"title": n.title, "message": n.body,
-           "priority": 3 if n.test else 8 if n.urgent else 6}
+           "priority": 8 if n.urgent else 6}
     if n.click:
         msg["extras"] = {"client::notification": {"click": {"url": n.click}}}
     post_json(v["url"].rstrip("/") + "/message", msg, {"X-Gotify-Key": v["token"]})
@@ -308,7 +310,7 @@ def send_webhook(v: dict, n: Notice) -> None:
 CHANNELS: dict[str, Channel] = {c.id: c for c in [
     Channel(
         id="bark", name="Bark", tagline="iOS 原生推送", category="手机 App",
-        description="经苹果 APNs 直接送达，手机不需要连回服务器，专注模式下也能提醒。",
+        description="经苹果 APNs 直接送达，手机不需要连回服务器。以“重要提醒”发送，专注模式和静音时也会响。",
         docs="https://github.com/Finb/Bark", icon="phone", color="#ea580c",
         fields=(
             Field("url", "推送地址", "url", default="https://api.day.app",
