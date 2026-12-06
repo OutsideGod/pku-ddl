@@ -17,7 +17,7 @@ def test_version_and_help_do_not_start_the_server(capsys):
         with pytest.raises(SystemExit) as e:
             parse_args([flag])
         assert e.value.code == 0
-    assert "pku-ddl 0.2.1" in capsys.readouterr().out
+    assert "pku-ddl 0.2.2" in capsys.readouterr().out
 
 
 def test_page_url():
