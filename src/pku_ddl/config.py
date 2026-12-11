@@ -95,7 +95,7 @@ GENERAL_DEFAULTS: dict[str, str] = {
     "public_url": "",
     # Hours between automatic pku3b update checks (0: off). New versions are
     # installed automatically when pku-ddl manages pku3b.
-    "pku3b_update_hours": "24",
+    "pku3b_update_hours": "12",
 }
 
 SETTING_DEFAULTS: dict[str, str] = {**GENERAL_DEFAULTS, **channel_setting_defaults()}

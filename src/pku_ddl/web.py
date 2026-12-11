@@ -236,7 +236,7 @@ def create_app(cfg: Config, start_loop: bool = True) -> FastAPI:
         return redirect("/settings", "update", msg=f"pku3b 已更新到 {version}")
 
     @app.post("/settings/update", dependencies=[Depends(auth), Depends(same_origin)])
-    def save_update(pku3b_update_hours: str = Form("24")):
+    def save_update(pku3b_update_hours: str = Form("12")):
         choices = dict(UPDATE_INTERVALS)
         hours = int(pku3b_update_hours) if pku3b_update_hours.isdigit() else -1
         if hours not in choices:

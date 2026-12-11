@@ -29,7 +29,7 @@ REQUIRED_FEATURES = (
 )
 MAX_DOWNLOAD = 64 * 1024 * 1024
 # Choices for how often to look for updates, in hours; 0 turns it off.
-UPDATE_INTERVALS = ((0, "关闭"), (6, "每 6 小时"), (24, "每天"), (72, "每 3 天"), (168, "每周"))
+UPDATE_INTERVALS = ((0, "关闭"), (6, "每 6 小时"), (12, "每 12 小时"), (24, "每天"), (72, "每 3 天"), (168, "每周"))
 
 
 class UpdateError(RuntimeError):

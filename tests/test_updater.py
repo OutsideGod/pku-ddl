@@ -201,6 +201,25 @@ def test_auto_update_follows_the_chosen_interval(tmp_path, github):
 
 
 @installs
+def test_auto_update_checks_hourly_while_fetching_fails(tmp_path, github):
+    api, publish, hits = github
+    place(tmp_path / "data" / "bin" / "pku3b", fake_binary("0.16.2"))
+    publish("0.16.2", fake_binary("0.16.2"))
+    client, service = make(tmp_path, api)
+    client.post("/settings/update", data={"pku3b_update_hours": "168"})
+    two_hours_ago = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+
+    service.store.set_state("update", {"attempted_at": two_hours_ago})
+    service.auto_update()  # fetching works: wait the full week
+    assert hits == []
+
+    service.store.set_state("fetch_error", "pku3b 退出码 1：")
+    publish("0.17.0", fake_binary("0.17.0"))
+    service.auto_update()
+    assert service.probe().version == "0.17.0"
+
+
+@installs
 def test_official_release_not_yet_built(tmp_path, github):
     api, publish, _ = github
     place(tmp_path / "data" / "bin" / "pku3b", fake_binary("0.17.0"))
