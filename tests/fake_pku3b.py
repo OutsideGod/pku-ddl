@@ -28,7 +28,10 @@ if "--help" in args:
         print("Usage: pku3b init [OPTIONS]\n      --password-stdin")
     sys.exit(0)
 
-if os.environ.get("FAKE_PKU3B_FAIL"):
+# FAKE_PKU3B_FORCE_FAIL=1 fails only when the cache is bypassed, as when the
+# password stopped working but pku3b still has a cached list.
+if os.environ.get("FAKE_PKU3B_FAIL") or (os.environ.get("FAKE_PKU3B_FORCE_FAIL")
+                                          and "--force" in args):
     print("Error: 登录失败，请运行 pku3b init", file=sys.stderr)
     sys.exit(1)
 

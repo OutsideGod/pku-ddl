@@ -114,11 +114,18 @@ def fmt_deadline(dt: datetime, tz: tzinfo) -> str:
     return f"{local:%m-%d} 周{WEEKDAYS[local.weekday()]} {local:%H:%M}"
 
 
-def build_notice(r: Reminder, tz: tzinfo, public_url: str = "") -> Notice:
+UNCHECKED_NOTE = "教学网登录失败，没能确认是否已提交，请检查 PKU DDL 的账号设置"
+
+
+def build_notice(r: Reminder, tz: tzinfo, public_url: str = "",
+                 unchecked: bool = False) -> Notice:
     a = r.assignment
+    body = f"{a.course}\n截止 {fmt_deadline(a.deadline, tz)}"
+    if unchecked:
+        body += f"\n{UNCHECKED_NOTE}"
     return Notice(
         title=f"DDL 还剩 {fmt_remaining(r.remaining)} · {a.title}",
-        body=f"{a.course}\n截止 {fmt_deadline(a.deadline, tz)}",
+        body=body,
         urgent=r.remaining <= timedelta(hours=1),
         click=public_url,
     )

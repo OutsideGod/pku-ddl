@@ -334,3 +334,34 @@ def test_wakes_up_when_the_next_reminder_is_due(tmp_path, monkeypatch, ntfy):
     client.post("/settings/push", data={"ntfy_url": url, "ntfy_topic": "t", "ntfy_enabled": "1"})
     # a1 is due in 3h20m: its 3-hour reminder is 20 minutes away.
     assert 19 * 60 < service.seconds_to_next_run() <= 20 * 60 + 1
+
+
+def test_reminds_when_the_check_fails(tmp_path, monkeypatch, ntfy):
+    # The password stopped working: the cached list still loads, the check
+    # that bypasses the cache does not. The reminder must still go out.
+    url, received = ntfy
+    client, service = make_client(tmp_path, monkeypatch)
+    client.post("/settings/push", data={"ntfy_url": url, "ntfy_topic": "t", "ntfy_enabled": "1"})
+    monkeypatch.setenv("FAKE_PKU3B_FORCE_FAIL", "1")
+    service.run_once()
+    assert len(received) == 1 and "第十二周作业" in received[0]["title"]
+    assert "登录失败" in received[0]["message"]
+    assert service.status()["fetch_error"]
+    service.run_once()
+    assert len(received) == 1  # not repeated
+
+
+def test_reminds_from_a_recent_snapshot_when_pku3b_fails(tmp_path, monkeypatch, ntfy):
+    url, received = ntfy
+    client, service = make_client(tmp_path, monkeypatch)
+    client.post("/refresh")  # a snapshot, before any channel is set up
+    client.post("/settings/push", data={"ntfy_url": url, "ntfy_topic": "t", "ntfy_enabled": "1"})
+    monkeypatch.setenv("FAKE_PKU3B_FAIL", "1")
+    service.run_once()
+    assert len(received) == 1 and "登录失败" in received[0]["message"]
+
+    # Too old a snapshot is not reminded from.
+    from datetime import datetime, timedelta
+    service.store.set_state("fetched_at", (datetime.now(UTC) - timedelta(hours=25)).isoformat())
+    service.store.set_state("assignments", [])
+    assert service._recent_snapshot() is None

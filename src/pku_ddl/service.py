@@ -36,6 +36,11 @@ from .updater import Pku3b, Probe, Release, UpdateError, is_newer, probe
 log = logging.getLogger("pku_ddl")
 
 
+# How old a snapshot may be and still be reminded from when pku3b fails.
+SNAPSHOT_MAX_AGE = timedelta(hours=24)
+# How often to look for a new pku3b while fetching fails.
+FAILING_UPDATE_INTERVAL = timedelta(hours=1)
+
 class Service:
     def __init__(self, cfg: Config, store: Store):
         self.cfg = cfg
@@ -89,16 +94,35 @@ class Service:
     def _run_once(self, force: bool) -> None:
         self.store.set_state("last_run_at", utcnow_iso())
         items = self._fetch(force)
+        unchecked = items is None
         if items is not None and not force and self._any_due(items):
             # pku3b's cache may be up to an hour old: check the work has not
             # been submitted in the meantime before reminding about it.
-            items = self._fetch(force=True)
+            fresh = self._fetch(force=True)
+            if fresh is None:
+                unchecked = True
+            else:
+                items = fresh
+        if items is None:
+            items = self._recent_snapshot()
         if items is not None:
-            self.notify(items)
+            # When the check failed (e.g. the password no longer works), remind
+            # from what is known: a reminder about finished work is better
+            # than a silently missed deadline.
+            self.notify(items, unchecked=unchecked)
+
+    def _recent_snapshot(self) -> list[Assignment] | None:
+        """The stored snapshot, if it is recent enough to remind from."""
+        fetched = self.store.get_state("fetched_at")
+        if not fetched:
+            return None
+        if datetime.now(UTC) - datetime.fromisoformat(fetched) > SNAPSHOT_MAX_AGE:
+            return None
+        return self.assignments()
 
     def _fetch(self, force: bool) -> list[Assignment] | None:
         """Fetch and store a new snapshot. On failure keep the old one and
-        return None, so nothing is sent from stale data."""
+        return None."""
         try:
             items = fetch_assignments(
                 self.pku3b_bin,
@@ -166,7 +190,7 @@ class Service:
             seconds = min(seconds, max(1.0, (at - datetime.now(UTC)).total_seconds() + 1))
         return seconds
 
-    def notify(self, items: list[Assignment]) -> None:
+    def notify(self, items: list[Assignment], unchecked: bool = False) -> None:
         s = self.store.settings()
         try:
             due = self._due(items)
@@ -178,7 +202,7 @@ class Service:
             ch = CHANNELS[name]
             for r in reminders:
                 try:
-                    ch.deliver(s, build_notice(r, self.tz, s["public_url"]))
+                    ch.deliver(s, build_notice(r, self.tz, s["public_url"], unchecked))
                 except PushError as e:
                     log.warning("%s push failed: %s", name, e)
                     errors.append(f"{ch.name}：{e}")
@@ -285,15 +309,19 @@ class Service:
 
     def auto_update(self) -> None:
         """Every few hours (as set on the settings page), look for a new pku3b
-        and install it when pku-ddl manages pku3b."""
+        and install it when pku-ddl manages pku3b. While fetching fails, look
+        every hour: a change at PKU may need a newer pku3b."""
         try:
             hours = int(self.store.get_setting("pku3b_update_hours"))
         except ValueError:
-            hours = 24
+            hours = 12
         if hours <= 0:
             return
+        wait = timedelta(hours=hours)
+        if self.store.get_state("fetch_error"):
+            wait = min(wait, FAILING_UPDATE_INTERVAL)
         last = (self.store.get_state("update") or {}).get("attempted_at")
-        if last and datetime.now(UTC) - datetime.fromisoformat(last) < timedelta(hours=hours):
+        if last and datetime.now(UTC) - datetime.fromisoformat(last) < wait:
             return
         try:
             release = self.check_update()
